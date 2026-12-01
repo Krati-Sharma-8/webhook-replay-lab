@@ -2,7 +2,7 @@
 
 A developer console for finding out why an order never reached shipping, recovering it, and inspecting the shipping label that was actually recorded.
 
-**Demo access:** [Local console](http://localhost:8080) after `make up`. Public hosting is pending. Built for Krati Sharma’s backend engineering portfolio.
+[Open the live demo](https://webhook-replay-lab.onrender.com) · Built for Krati Sharma’s backend engineering portfolio. The free web service sleeps after inactivity. Allow about a minute for the first visit to wake it.
 
 ![The actual console after an order recovered: three failed attempts, a linked manual replay, and a shipping label](docs/console.png)
 

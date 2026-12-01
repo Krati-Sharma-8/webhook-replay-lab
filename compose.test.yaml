@@ -14,6 +14,7 @@ services:
     working_dir: /src
     volumes: [".:/src:ro"]
     environment:
+      GOFLAGS: -buildvcs=false
       TEST_DATABASE_URL: postgres://tester@db:5432/tester?sslmode=disable
     depends_on:
       db: {condition: service_healthy}
