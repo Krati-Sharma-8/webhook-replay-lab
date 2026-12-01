@@ -1,0 +1,46 @@
+x-lab: &lab
+  build: .
+  environment: &env
+    DATABASE_URL: postgres://lab:${POSTGRES_PASSWORD:?run make init}@db:5432/lab?sslmode=disable
+    SIGNING_SECRET: ${SIGNING_SECRET:?run make init}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    INTERNAL_BASE_URL: http://web:8080
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_DB: lab
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [records:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U lab -d lab"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    restart: unless-stopped
+  migrate:
+    <<: *lab
+    command: migrate
+    depends_on:
+      db: {condition: service_healthy}
+  web:
+    <<: *lab
+    command: web
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    ports: ["127.0.0.1:8080:8080"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+  worker:
+    <<: *lab
+    command: worker
+    depends_on:
+      web: {condition: service_healthy}
+    restart: unless-stopped
+volumes:
+  records:

@@ -1,0 +1,53 @@
+name: Verify delivery and recovery
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: tester
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://tester@localhost:5432/tester?sslmode=disable
+      DATABASE_URL: postgres://tester@localhost:5432/tester?sslmode=disable
+      COOKIE_SECURE: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Format and analyze Go
+        run: |
+          test -z "$(gofmt -l .)"
+          go vet ./...
+      - run: make test
+      - run: go build -trimpath -o lab .
+      - name: Build and check console
+        working-directory: web
+        run: |
+          npm ci
+          npm run format:check
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Exercise the compiled application
+        run: |
+          export SIGNING_SECRET="$(openssl rand -hex 32)"
+          ./lab migrate
+          ./lab web > "$RUNNER_TEMP/web.log" 2>&1 &
+          ./lab worker > "$RUNNER_TEMP/worker.log" 2>&1 &
+          curl --retry 12 --retry-connrefused -fsS http://localhost:8080/readyz
+          npm --prefix web run test:e2e
+      - name: Build deployment image
+        run: docker build -t replay-lab:ci .

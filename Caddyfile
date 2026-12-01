@@ -1,0 +1,7 @@
+{$DOMAIN} {
+    @private path /internal/*
+    respond @private 404
+    reverse_proxy web:8080 {
+        flush_interval -1
+    }
+}
