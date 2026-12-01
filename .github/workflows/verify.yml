@@ -46,8 +46,17 @@ jobs:
           export SIGNING_SECRET="$(openssl rand -hex 32)"
           ./lab migrate
           ./lab web > "$RUNNER_TEMP/web.log" 2>&1 &
+          api_pid=$!
           ./lab worker > "$RUNNER_TEMP/worker.log" 2>&1 &
+          worker_pid=$!
+          trap 'kill "$api_pid" "$worker_pid"; wait || true' EXIT
           curl --retry 12 --retry-connrefused -fsS http://localhost:8080/readyz
           npm --prefix web run test:e2e
-      - name: Build deployment image
-        run: docker build -t replay-lab:ci .
+      - name: Start the documented Docker Compose stack
+        run: |
+          make up
+          curl --retry 20 --retry-all-errors --retry-delay 1 -fsS http://127.0.0.1:8080/readyz
+          npm --prefix web run test:e2e
+          docker compose down
+      - name: Verify the standalone crash-demo command
+        run: env -u TEST_DATABASE_URL make crash-demo
